@@ -36,6 +36,7 @@ class WaiterTest extends TestCase
     {
         $container = Mockery::mock(ContainerInterface::class);
         ApplicationContext::setContainer($container);
+        $container->shouldReceive('has')->with(Waiter::class)->andReturnTrue();
         $container->shouldReceive('get')->with(Waiter::class)->andReturn(new Waiter());
     }
 
@@ -75,6 +76,15 @@ class WaiterTest extends TestCase
         $result = wait($callback);
         $this->assertSame($result, $callback());
         $this->assertSame(null, $result);
+    }
+
+    public function testWaitFalse()
+    {
+        $result = wait(static function () {
+            return false;
+        });
+
+        $this->assertFalse($result);
     }
 
     public function testWaitException()

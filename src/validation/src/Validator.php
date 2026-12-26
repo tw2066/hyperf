@@ -120,6 +120,31 @@ class Validator implements ValidatorContract
     protected array $distinctValues = [];
 
     /**
+     * The cached value groups for the "distinct" rule.
+     */
+    protected array $distinctValueGroups = [];
+
+    /**
+     * The cached data for the "in_array" rule.
+     */
+    protected array $inArrayValues = [];
+
+    /**
+     * The cached value groups for the "in_array" rule.
+     */
+    protected array $inArrayGroups = [];
+
+    /**
+     * The lookup table for the primary attribute of an implicit attribute.
+     */
+    protected array $implicitAttributesLookup = [];
+
+    /**
+     * Whether the implicit attribute lookup table has been built.
+     */
+    protected bool $implicitAttributesLookupBuilt = false;
+
+    /**
      * All the registered "after" callbacks.
      */
     protected array $after = [];
@@ -189,22 +214,20 @@ class Validator implements ValidatorContract
     /**
      * Handle dynamic calls to class methods.
      *
-     * @param mixed $method
-     * @param mixed $parameters
      * @throws BadMethodCallException when method does not exist
      */
-    public function __call($method, $parameters)
+    public function __call(string $name, array $arguments): mixed
     {
-        $rule = StrCache::snake(substr($method, 8));
+        $rule = StrCache::snake(substr($name, 8));
 
         if (isset($this->extensions[$rule])) {
-            return $this->callExtension($rule, $parameters);
+            return $this->callExtension($rule, $arguments);
         }
 
         throw new BadMethodCallException(sprintf(
             'Method %s::%s does not exist.',
             static::class,
-            $method
+            $name
         ));
     }
 
@@ -252,7 +275,7 @@ class Validator implements ValidatorContract
     {
         $this->messages = new MessageBag();
 
-        [$this->distinctValues, $this->failedRules] = [[], []];
+        [$this->distinctValues, $this->distinctValueGroups, $this->inArrayValues, $this->inArrayGroups, $this->failedRules] = [[], [], [], [], []];
 
         // We'll spin through each rule, validating the attributes attached to that
         // rule. Any error messages will be added to the containers with each of
@@ -522,6 +545,9 @@ class Validator implements ValidatorContract
             $this->implicitAttributes,
             $response->implicitAttributes
         );
+
+        $this->implicitAttributesLookup = [];
+        $this->implicitAttributesLookupBuilt = false;
     }
 
     /**
@@ -887,13 +913,17 @@ class Validator implements ValidatorContract
      */
     protected function getPrimaryAttribute(string $attribute): string
     {
-        foreach ($this->implicitAttributes as $unparsed => $parsed) {
-            if (in_array($attribute, $parsed)) {
-                return $unparsed;
+        if (! $this->implicitAttributesLookupBuilt) {
+            foreach ($this->implicitAttributes as $unparsed => $parsed) {
+                foreach ($parsed as $parsedAttribute) {
+                    $this->implicitAttributesLookup[$parsedAttribute] ??= $unparsed;
+                }
             }
+
+            $this->implicitAttributesLookupBuilt = true;
         }
 
-        return $attribute;
+        return $this->implicitAttributesLookup[$attribute] ?? $attribute;
     }
 
     /**

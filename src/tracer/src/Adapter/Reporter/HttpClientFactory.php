@@ -40,14 +40,14 @@ class HttpClientFactory implements ClientFactoryInterface
             $chan = $this->chan;
             $clientFactory = $this->clientFactory;
 
-            $chan->push(static function () use ($payload, $options, $clientFactory) {
+            if (! $chan->push(static function () use ($payload, $options, $clientFactory) {
                 $url = $options['endpoint_url'];
                 unset($options['endpoint_url']);
                 $client = $clientFactory->create($options);
                 $additionalHeaders = $options['headers'] ?? [];
                 $requiredHeaders = [
                     'Content-Type' => 'application/json',
-                    'Content-Length' => strlen($payload),
+                    'Content-Length' => (string) strlen($payload),
                     'b3' => '0',
                 ];
                 $headers = array_merge($additionalHeaders, $requiredHeaders);
@@ -63,10 +63,11 @@ class HttpClientFactory implements ClientFactoryInterface
                         sprintf('Reporting of spans failed, status code %d', $statusCode)
                     );
                 }
-            });
-
-            if ($chan->isClosing()) {
-                throw new RuntimeException('Connection closed.');
+            })) {
+                if ($chan->isClosing()) {
+                    throw new RuntimeException('Connection closed.');
+                }
+                throw new RuntimeException('Push payload to the channel failed.');
             }
         };
     }

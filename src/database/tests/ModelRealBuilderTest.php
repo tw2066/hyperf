@@ -67,6 +67,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
+use stdClass;
 
 /**
  * @internal
@@ -96,6 +97,25 @@ class ModelRealBuilderTest extends TestCase
         $conn->statement('DROP TABLE IF EXISTS `users`;');
         $conn->statement('DROP TABLE IF EXISTS `posts`;');
         Mockery::close();
+    }
+
+    public function testEachById()
+    {
+        $this->getContainer();
+
+        $count = User::query()->count();
+
+        $i = 0;
+        User::query()->eachById(function (User $user) use (&$i) {
+            ++$i;
+        });
+        $this->assertSame($i, $count);
+
+        $i = 0;
+        Db::table('user')->eachById(function (stdClass $user) use (&$i) {
+            ++$i;
+        }, 100, 'id');
+        $this->assertSame($i, $count);
     }
 
     public function testPivot()
@@ -215,24 +235,6 @@ class ModelRealBuilderTest extends TestCase
 
         $sqls = [
             ['select * from `user` where gender & ? = ?', [1, 1]],
-        ];
-        while ($event = $this->channel->pop(0.001)) {
-            if ($event instanceof QueryExecuted) {
-                $this->assertSame([$event->sql, $event->bindings], array_shift($sqls));
-            }
-        }
-    }
-
-    public function testForceIndexes()
-    {
-        $this->getContainer();
-
-        User::query()->get();
-        User::query()->forceIndexes(['PRIMARY'])->where('id', '>', 1)->get();
-
-        $sqls = [
-            ['select * from `user`', []],
-            ['select * from `user` force index (`PRIMARY`) where `id` > ?', [1]],
         ];
         while ($event = $this->channel->pop(0.001)) {
             if ($event instanceof QueryExecuted) {

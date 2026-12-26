@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Hyperf\Support;
 
+use BackedEnum;
 use Carbon\Carbon;
 use Closure;
 use DateTimeZone;
@@ -20,7 +21,9 @@ use Hyperf\Context\ApplicationContext;
 use Hyperf\Di\Container;
 use Hyperf\Stringable\StrCache;
 use Hyperf\Support\Backoff\ArrayBackoff;
+use Hyperf\Support\Exception\InvalidArgumentException;
 use Throwable;
+use UnitEnum;
 
 /**
  * Return the default value of the given value.
@@ -75,7 +78,7 @@ function env($key, $default = null)
  * @param float|int|int[] $times
  * @param callable(int):TReturn $callback
  * @param int $sleep millisecond
- * @return TReturn|void
+ * @return TReturn
  * @throws Throwable
  */
 function retry($times, callable $callback, int $sleep = 0)
@@ -311,4 +314,70 @@ function now($tz = null)
 function today($tz = null)
 {
     return Carbon::today($tz);
+}
+
+/**
+ * Return a scalar value for the given value that might be an enum.
+ *
+ * @internal
+ *
+ * @template TValue
+ * @template TDefault
+ *
+ * @param TValue $value
+ * @param callable(TValue): TDefault|TDefault $default
+ * @return ($value is empty ? TDefault : mixed)
+ */
+function enum_value($value, $default = null)
+{
+    return match (true) {
+        $value instanceof BackedEnum => $value->value,
+        $value instanceof UnitEnum => $value->name,
+
+        default => $value ?? value($default),
+    };
+}
+
+/**
+ * Ensure the given value is not null.
+ *
+ * This method is used to narrow a possibly-null value to a non-null value
+ * by throwing an exception when null is encountered.
+ *
+ * @template T
+ * @param null|T $value
+ * @return T
+ *
+ * @phpstan-assert !null $value
+ *
+ * @throws InvalidArgumentException if $value is null
+ */
+function existent(mixed $value): mixed
+{
+    if ($value === null) {
+        throw new InvalidArgumentException('The value cannot be null');
+    }
+
+    return $value;
+}
+
+/**
+ * Assert that a value implements a given interface or class.
+ *
+ * @template T of object
+ * @param mixed $value the value to check
+ * @param class-string<T> $interface fully qualified interface or class name
+ *
+ * @return T ensured instance of the given interface/class
+ * @throws InvalidArgumentException if $value is not an instance of $interface
+ */
+function assert_instanceof(mixed $value, string $interface): mixed
+{
+    if (! $value instanceof $interface) {
+        throw new InvalidArgumentException(
+            sprintf('Expected instance of %s, got %s', $interface, get_debug_type($value))
+        );
+    }
+
+    return $value;
 }

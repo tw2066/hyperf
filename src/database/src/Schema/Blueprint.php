@@ -18,7 +18,6 @@ use Hyperf\Collection\Collection;
 use Hyperf\Database\Connection;
 use Hyperf\Database\Query\Expression;
 use Hyperf\Database\Schema\Grammars\Grammar;
-use Hyperf\Database\SQLiteConnection;
 use Hyperf\Macroable\Macroable;
 use Hyperf\Support\Fluent;
 
@@ -481,7 +480,7 @@ class Blueprint
      *
      * @param array|string $columns
      * @param string $name
-     * @return Fluent|ForeignKeyDefinition
+     * @return ForeignKeyDefinition
      */
     public function foreign($columns, $name = null)
     {
@@ -1000,7 +999,7 @@ class Blueprint
     }
 
     /**
-     * Add a "deleted at" timestamp for the table.
+     * Add a "deleted at" dateTime for the table.
      *
      * @param string $column
      * @param int $precision
@@ -1008,11 +1007,11 @@ class Blueprint
      */
     public function softDeletes($column = 'deleted_at', $precision = 0)
     {
-        return $this->timestamp($column, $precision)->nullable();
+        return $this->dateTime($column, $precision)->nullable();
     }
 
     /**
-     * Add a "deleted at" timestampTz for the table.
+     * Add a "deleted at" dateTimeTz for the table.
      *
      * @param string $column
      * @param int $precision
@@ -1020,7 +1019,7 @@ class Blueprint
      */
     public function softDeletesTz($column = 'deleted_at', $precision = 0)
     {
-        return $this->timestampTz($column, $precision)->nullable();
+        return $this->dateTimeTz($column, $precision)->nullable();
     }
 
     /**
@@ -1449,7 +1448,7 @@ class Blueprint
      */
     protected function ensureCommandsAreValid(Connection $connection)
     {
-        if ($connection instanceof SQLiteConnection) {
+        if ($connection->getDriverName() === 'sqlite') {
             if ($this->commandsNamed(['dropColumn', 'renameColumn'])->count() > 1) {
                 throw new BadMethodCallException(
                     "SQLite doesn't support multiple calls to dropColumn / renameColumn in a single modification."

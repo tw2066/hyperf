@@ -17,6 +17,12 @@ use Hyperf\Database\Model\Collection;
 use Hyperf\Database\Model\Model;
 use Hyperf\Database\Model\Relations\Concerns\SupportsDefaultModels;
 
+/**
+ * @template TRelatedModel of \Hyperf\Database\Model\Model
+ * @template TDeclaringModel of \Hyperf\Database\Model\Model
+ *
+ * @extends Relation<TRelatedModel, TDeclaringModel, ?TRelatedModel>
+ */
 class BelongsTo extends Relation
 {
     use SupportsDefaultModels;
@@ -146,15 +152,23 @@ class BelongsTo extends Relation
         $dictionary = [];
 
         foreach ($results as $result) {
-            $dictionary[$result->getAttribute($owner)] = $result;
+            // The owner key can be null when not selected; null as an array offset is deprecated since PHP 8.1
+            $key = $result->getAttribute($owner);
+
+            if ($key !== null) {
+                $dictionary[$key] = $result;
+            }
         }
 
         // Once we have the dictionary constructed, we can loop through all the parents
         // and match back onto their children using these keys of the dictionary and
         // the primary key of the children to map them onto the correct instances.
         foreach ($models as $model) {
-            if (isset($dictionary[$model->{$foreign}])) {
-                $model->setRelation($relation, $dictionary[$model->{$foreign}]);
+            // The foreign key is nullable, and using null as an array offset is deprecated since PHP 8.1
+            $key = $model->{$foreign};
+
+            if ($key !== null && isset($dictionary[$key])) {
+                $model->setRelation($relation, $dictionary[$key]);
             }
         }
 
@@ -172,8 +186,8 @@ class BelongsTo extends Relation
     /**
      * Associate the model instance to the given parent.
      *
-     * @param int|Model|string $model
-     * @return Model
+     * @param int|string|TRelatedModel $model
+     * @return TDeclaringModel
      */
     public function associate($model)
     {
@@ -193,7 +207,7 @@ class BelongsTo extends Relation
     /**
      * Dissociate previously associated model from the given parent.
      *
-     * @return Model
+     * @return TDeclaringModel
      */
     public function dissociate()
     {
@@ -245,7 +259,7 @@ class BelongsTo extends Relation
     /**
      * Get the child of the relationship.
      *
-     * @return Model
+     * @return TDeclaringModel
      */
     public function getChild()
     {

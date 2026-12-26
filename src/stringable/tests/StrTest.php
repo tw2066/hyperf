@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\UuidInterface;
+use TypeError;
 
 /**
  * @internal
@@ -287,9 +288,15 @@ class StrTest extends TestCase
 
     public function testUuid()
     {
+        // test uuidv4
         $this->assertInstanceOf(UuidInterface::class, $uuid = Str::uuid());
         $this->assertTrue(Str::isUuid((string) $uuid));
 
+        // test uuidv7
+        $this->assertInstanceOf(UuidInterface::class, $uuid = Str::uuidv7());
+        $this->assertTrue(Str::isUuid((string) $uuid));
+
+        // test orderedUuid
         $this->assertInstanceOf(UuidInterface::class, $uuid = Str::orderedUuid());
         $this->assertTrue(Str::isUuid((string) $uuid));
     }
@@ -1247,5 +1254,21 @@ class StrTest extends TestCase
 
             $this->assertSame($expected, Str::chopEnd($subject, $needle));
         }
+    }
+
+    public function testLower()
+    {
+        $this->assertSame('hello', Str::lower('Hello'));
+
+        $this->expectException(TypeError::class);
+        $this->assertSame('123', Str::lower(123));
+    }
+
+    public function testUpper()
+    {
+        $this->assertSame('HELLO', Str::upper('Hello'));
+
+        $this->expectException(TypeError::class);
+        $this->assertSame('123', Str::upper(123));
     }
 }

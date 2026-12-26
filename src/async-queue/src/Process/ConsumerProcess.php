@@ -19,7 +19,7 @@ use Psr\Container\ContainerInterface;
 
 class ConsumerProcess extends AbstractProcess
 {
-    protected string $queue = 'default';
+    protected string $pool = 'default';
 
     protected DriverInterface $driver;
 
@@ -30,10 +30,10 @@ class ConsumerProcess extends AbstractProcess
         parent::__construct($container);
 
         $factory = $this->container->get(DriverFactory::class);
-        $this->driver = $factory->get($this->queue);
-        $this->config = $factory->getConfig($this->queue);
+        $this->driver = $factory->get($this->pool);
+        $this->config = $factory->getConfig($this->pool);
 
-        $this->name = "queue.{$this->queue}";
+        $this->name = "queue.{$this->pool}";
         $this->nums = $this->config['processes'] ?? 1;
     }
 

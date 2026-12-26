@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Hyperf\Kafka;
 
 use Hyperf\Engine\Channel;
+use Hyperf\Kafka\Exception\KafkaException;
 use Hyperf\Kafka\Exception\TimeoutException;
 use Throwable;
 
@@ -36,7 +37,7 @@ class Promise
         }
     }
 
-    public function __call($name, $arguments)
+    public function __call(string $name, array $arguments): mixed
     {
         return $this->chan->{$name}(...$arguments);
     }
@@ -47,12 +48,22 @@ class Promise
      */
     public function wait(): void
     {
-        if ($e = $this->chan->pop($this->timeout)) {
-            throw $e;
+        $e = $this->chan->pop($this->timeout);
+        if ($e === false) {
+            if ($this->chan->isClosing()) {
+                // The promise was resolved successfully.
+                return;
+            }
+
+            if ($this->chan->isTimeout()) {
+                throw new TimeoutException('Kafka send timeout.');
+            }
+
+            throw new KafkaException('Kafka send failed, unknown channel error.');
         }
 
-        if ($this->chan->isTimeout()) {
-            throw new TimeoutException('Kafka send timeout.');
+        if ($e) {
+            throw $e;
         }
     }
 }

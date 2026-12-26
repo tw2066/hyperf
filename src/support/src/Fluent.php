@@ -15,12 +15,18 @@ namespace Hyperf\Support;
 use ArrayAccess;
 use ArrayIterator;
 use Closure;
+use Hyperf\Collection\Arr;
 use Hyperf\Contract\Arrayable;
 use Hyperf\Contract\Jsonable;
 use Hyperf\Macroable\Macroable;
+use Hyperf\Support\Traits\InteractsWithData;
 use IteratorAggregate;
 use JsonSerializable;
+use Stringable;
 use Traversable;
+
+use function Hyperf\Collection\data_get;
+use function Hyperf\Collection\data_set;
 
 /**
  * Most of the methods in this file come from illuminate/support,
@@ -32,8 +38,9 @@ use Traversable;
  * @implements \Hyperf\Contract\Arrayable<TKey, TValue>
  * @implements ArrayAccess<TKey, TValue>
  */
-class Fluent implements ArrayAccess, Arrayable, IteratorAggregate, Jsonable, JsonSerializable
+class Fluent implements Stringable, ArrayAccess, Arrayable, IteratorAggregate, Jsonable, JsonSerializable
 {
+    use InteractsWithData;
     use Macroable{
         __call as macroCall;
     }
@@ -52,25 +59,19 @@ class Fluent implements ArrayAccess, Arrayable, IteratorAggregate, Jsonable, Jso
      */
     public function __construct($attributes = [])
     {
-        foreach ($attributes as $key => $value) {
-            $this->attributes[$key] = $value;
-        }
+        $this->fill($attributes);
     }
 
     /**
      * Handle dynamic calls to the fluent instance to set attributes.
-     *
-     * @param TKey $method
-     * @param array $parameters
-     * @return $this
      */
-    public function __call($method, $parameters)
+    public function __call(string $name, array $arguments): mixed
     {
-        if (static::hasMacro($method)) {
-            return $this->macroCall($method, $parameters);
+        if (static::hasMacro($name)) {
+            return $this->macroCall($name, $arguments);
         }
 
-        $this->attributes[$method] = count($parameters) > 0 ? $parameters[0] : true;
+        $this->attributes[$name] = count($arguments) > 0 ? $arguments[0] : true;
 
         return $this;
     }
@@ -134,11 +135,87 @@ class Fluent implements ArrayAccess, Arrayable, IteratorAggregate, Jsonable, Jso
      */
     public function get($key, $default = null)
     {
+        return data_get($this->attributes, $key, $default);
+    }
+
+    /**
+     * Get an attribute from the fluent instance.
+     *
+     * @template TGetDefault
+     *
+     * @param TKey $key
+     * @param (Closure(): TGetDefault)|TGetDefault $default
+     * @return TGetDefault|TValue
+     */
+    public function value($key, $default = null)
+    {
         if (array_key_exists($key, $this->attributes)) {
             return $this->attributes[$key];
         }
 
         return value($default);
+    }
+
+    /**
+     * Set an attribute on the fluent instance using "dot" notation.
+     *
+     * @param TKey $key
+     * @param TValue $value
+     * @return $this
+     */
+    public function set($key, $value)
+    {
+        data_set($this->attributes, $key, $value);
+
+        return $this;
+    }
+
+    /**
+     * Fill the fluent instance with an array of attributes.
+     *
+     * @param iterable<TKey, TValue> $attributes
+     * @return $this
+     */
+    public function fill($attributes)
+    {
+        foreach ($attributes as $key => $value) {
+            $this->attributes[$key] = $value;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Get the value of the given key as a new Fluent instance.
+     *
+     * @param string $key
+     * @param mixed $default
+     * @return static
+     */
+    public function scope($key, $default = null)
+    {
+        return new static(
+            (array) $this->get($key, $default)
+        );
+    }
+
+    /**
+     * Get all of the attributes from the fluent instance.
+     *
+     * @param null|array|mixed $keys
+     * @return array
+     */
+    public function all($keys = null)
+    {
+        $data = $this->data();
+        if (! $keys) {
+            return $data;
+        }
+        $results = [];
+        foreach (is_array($keys) ? $keys : func_get_args() as $key) {
+            Arr::set($results, $key, Arr::get($data, $key));
+        }
+        return $results;
     }
 
     /**
@@ -193,11 +270,8 @@ class Fluent implements ArrayAccess, Arrayable, IteratorAggregate, Jsonable, Jso
 
     /**
      * Convert the fluent instance to JSON.
-     *
-     * @param int $options
-     * @return string
      */
-    public function toJson($options = 0)
+    public function toJson(int $options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options);
     }
@@ -252,5 +326,17 @@ class Fluent implements ArrayAccess, Arrayable, IteratorAggregate, Jsonable, Jso
     public function getIterator(): Traversable
     {
         return new ArrayIterator($this->attributes);
+    }
+
+    /**
+     * Get data from the fluent instance.
+     *
+     * @param string $key
+     * @param mixed $default
+     * @return mixed
+     */
+    protected function data($key = null, $default = null)
+    {
+        return $this->get($key, $default);
     }
 }
